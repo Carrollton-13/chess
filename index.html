@@ -23,14 +23,15 @@
       --sq-selected: rgba(20, 85, 30, 0.52);
       --sq-last: rgba(155, 199, 0, 0.42);
       --sq-check: radial-gradient(ellipse at center, rgba(255,0,0,1) 0%, rgba(231,0,0,1) 25%, rgba(169,0,0,0) 89%, rgba(158,0,0,0) 100%);
-      --board-size: clamp(270px, min(calc(100vh - 24px), calc(100vw - 245px)), 470px);
+      --board-size: clamp(260px, min(calc(100vh - 20px), calc(100vw - 240px)), 470px);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
 
     html, body {
       height: 100%;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -38,9 +39,8 @@
 
     body {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
+      flex-direction: column;
+      padding: 10px;
     }
 
     /* Minimized bar */
@@ -60,7 +60,7 @@
 
     .app {
       width: 100%;
-      height: 100%;
+      margin: auto;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -78,8 +78,6 @@
       flex-direction: column;
       gap: 14px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.45);
-      max-height: 100%;
-      overflow-y: auto;
     }
     .lobby-head { display: flex; align-items: center; justify-content: space-between; }
     .lobby h3 { font-size: 16px; font-weight: 700; }
@@ -146,8 +144,8 @@
       min-width: 0;
     }
     .f4t-avatar {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border: none;
       border-radius: 50%;
       overflow: hidden;
@@ -162,14 +160,14 @@
       pointer-events: none;
     }
     .bot-avatar {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       background: #3a3733;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      font-size: 13px;
       flex-shrink: 0;
     }
     .bot-name {
@@ -215,7 +213,7 @@
     }
     button.secondary:hover { background: var(--panel-light); }
 
-    /* Game Layout */
+    /* Desktop Game Layout */
     .game-layout {
       display: flex;
       align-items: stretch;
@@ -285,7 +283,6 @@
     .sq.light .coord { color: var(--sq-dark); }
     .sq.dark .coord { color: var(--sq-light); }
 
-    /* Kattalashtirilgan donalar */
     .piece {
       width: 96%;
       height: 96%;
@@ -294,7 +291,7 @@
       filter: drop-shadow(0 2px 2.5px rgba(0,0,0,0.42));
     }
 
-    /* Side Panel (Player cards + Clocks + Controls) */
+    /* Desktop Side Panel */
     .side-panel {
       width: 210px;
       display: flex;
@@ -407,38 +404,56 @@
 
     .hidden { display: none !important; }
 
-    /* Responsive: kichik va telefon ekranlar */
-    @media (max-width: 600px) {
+    /* Mobile & kichik ekranlar uchun professional maket */
+    @media (max-width: 620px) {
       :root {
-        --board-size: min(calc(100vw - 20px), calc(100vh - 150px));
+        --board-size: clamp(230px, min(calc(100vw - 16px), calc(100vh - 140px)), 420px);
       }
-      body { padding: 8px; }
+      body { padding: 6px 8px; }
+
       .game-layout {
         flex-direction: column;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
+        width: 100%;
       }
-      .side-panel {
+
+      /* Yon panel elementlarini doska tepasi va pastiga tartiblaydi */
+      .side-panel { display: contents; }
+      #topPlayer { order: 1; }
+      .board-wrap { order: 2; }
+      #bottomPlayer { order: 3; }
+      .side-middle {
+        order: 4;
         width: var(--board-size);
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+        flex-direction: row;
+        justify-content: center;
         gap: 6px;
       }
+
       .player-card {
-        padding: 7px 8px;
-        gap: 5px;
+        width: var(--board-size);
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 10px;
+        gap: 8px;
+        border-radius: 8px;
       }
+
       .clock {
         font-size: 15px;
         padding: 4px 8px;
+        flex-shrink: 0;
       }
-      .f4t-name { width: 85px; }
-      .side-middle {
-        grid-column: 1 / -1;
-        flex-direction: row;
-        justify-content: center;
+
+      .f4t-name { width: 115px; }
+
+      .side-middle > * {
+        flex: 1;
+        padding: 6px 10px;
+        font-size: 12px;
       }
-      .side-middle > * { flex: 1; }
     }
   </style>
 </head>
