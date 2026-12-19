@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free4Talk Chess</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    :root {
+      --bg: #161512;
+      --panel: #262421;
+      --panel-light: #302e2b;
+      --text: #e8e6e3;
+      --muted: #9b9894;
+      --accent: #629924;
+      --accent-hover: #73b32b;
+      --danger: #cc3333;
+      --sq-light: #f0d9b5;
+      --sq-dark: #b58863;
+      --sq-selected: rgba(20, 85, 30, 0.5);
+      --sq-last: rgba(155, 199, 0, 0.41);
+      --sq-check: radial-gradient(ellipse at center, rgba(255,0,0,1) 0%, rgba(231,0,0,1) 25%, rgba(169,0,0,0) 89%, rgba(158,0,0,0) 100%);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Yuqori panel */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      padding: 10px 14px;
+      border-radius: 10px;
+      gap: 8px;
+    }
+    .title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--panel-light);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .badge.player { background: rgba(98, 153, 36, 0.2); color: #9be04b; }
+    .badge.spectator { background: rgba(59, 130, 246, 0.2); color: #7cb3ff; }
+
+    /* Lobby (Raqib tanlash) */
+    .lobby {
+      background: var(--panel);
+      padding: 16px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .lobby h3 { font-size: 15px; }
+    .lobby p { font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .user-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .user-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel-light);
+      padding: 10px 12px;
+      border-radius: 8px;
+    }
+    .user-name { font-size: 14px; font-weight: 600; }
+
+    /* Tugmalar */
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary { background: var(--panel-light); color: var(--text); }
+    button.secondary:hover { background: #3e3b37; }
+    button.danger { background: var(--danger); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* O'yinchi kartalari */
+    .player-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      transition: border-color 0.2s;
+    }
+    .player-bar.active-turn { border-color: var(--accent); }
+    .player-info { display: flex; align-items: center; gap: 10px; }
+    .color-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid #777;
+    }
+    .color-dot.w { background: #fff; border-color: #ccc; }
+    .color-dot.b { background: #111; border-color: #666; }
+    .player-nick { font-weight: 700; font-size: 14px; }
+    .turn-tag {
+      font-size: 11px;
+      color: #9be04b;
+      font-weight: 600;
+      display: none;
+    }
+    .player-bar.active-turn .turn-tag { display: inline; }
+
+    /* Shaxmat doskasi */
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: 100%;
+      height: 100%;
+    }
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .sq.light { background: var(--sq-light); }
+    .sq.dark { background: var(--sq-dark); }
+    .sq.last-move::before {
+      content: ""; position: absolute; inset: 0; background: var(--sq-last); pointer-events: none;
+    }
+    .sq.selected::before {
+      content: ""; position: absolute; inset: 0; background: var(--sq-selected); pointer-events: none;
+    }
+    .sq.in-check::after {
+      content: ""; position: absolute; inset: 0; background: var(--sq-check); pointer-events: none;
+    }
+    .sq.legal-empty::after {
+      content: "";
+      width: 28%; height: 28%;
+      border-radius: 50%;
+      background: rgba(20, 85, 30, 0.45);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .sq.legal-capture::after {
+      content: "";
+      position: absolute; inset: 4px;
+      border-radius: 50%;
+      border: 5px solid rgba(20, 85, 30, 0.45);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .coord {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+    .coord.rank { top: 2px; left: 3px; }
+    .coord.file { bottom: 2px; right: 3px; }
+    .sq.light .coord { color: var(--sq-dark); }
+    .sq.dark .coord { color: var(--sq-light); }
+
+    .piece {
+      width: 86%;
+      height: 86%;
+      z-index: 3;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
+    }
+
+    /* Pastki boshqaruv */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-text { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+    /* Piyoda almashtirish oynasi */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    .modal-backdrop.open { display: flex; }
+    .promo-box {
+      background: var(--panel);
+      padding: 14px;
+      border-radius: 10px;
+      display: flex;
+      gap: 10px;
+    }
+    .promo-btn {
+      width: 56px; height: 56px;
+      background: var(--panel-light);
+      display: flex; align-items: center; justify-content: center;
+      padding: 4px;
+    }
+
+    /* Test rejimi paneli (faqat Free4Talk tashqarisida ko'rinadi) */
+    .dev-bar {
+      background: #1f2937;
+      border: 1px dashed #4b5563;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .dev-bar.show { display: flex; }
+    .dev-bar select {
+      background: #111827; color: #fff; border: 1px solid #374151;
+      border-radius: 5px; padding: 4px 6px; font-size: 12px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Test rejimi (faqat lokal/GitHub Pages sinovi uchun) -->
+    <div id="devBar" class="dev-bar">
+      <span>🧪 Test rejimi (Rolni almashtirib sinang):</span>
+      <select id="devUserSelect"></select>
+    </div>
+
+    <div class="header">
+      <div class="title">♟️ Free4Talk Chess</div>
+      <span id="roleBadge" class="badge">Yuklanmoqda...</span>
+    </div>
+
+    <!-- 1-ekran: Host raqib tanlaydi -->
+    <div id="lobbyView" class="lobby hidden">
+      <h3 id="lobbyTitle">Raqibni tanlang</h3>
+      <p id="lobbyDesc">Xonadagi foydalanuvchilardan birini tanlang. Oq va qora donalar avtomatik tasodifiy (random) taqsimlanadi.</p>
+      <div id="userList" class="user-list"></div>
+    </div>
+
+    <!-- 2-ekran: Shaxmat o'yini -->
+    <div id="gameView" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+      <div id="topPlayer" class="player-bar">
+        <div class="player-info">
+          <span class="color-dot"></span>
+          <span class="player-nick">—</span>
+        </div>
+        <span class="turn-tag">● Navbat</span>
+      </div>
+
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+        <div id="promoModal" class="modal-backdrop">
+          <div id="promoBox" class="promo-box"></div>
+        </div>
+      </div>
+
+      <div id="bottomPlayer" class="player-bar">
+        <div class="player-info">
+          <span class="color-dot"></span>
+          <span class="player-nick">—</span>
+        </div>
+        <span class="turn-tag">● Navbat</span>
+      </div>
+
+      <div class="controls">
+        <span id="statusText" class="status-text">O'yin boshlandi</span>
+        <div style="display:flex; gap:6px;">
+          <button id="flipBtn" class="secondary hidden">🔄 Doskani aylantirish</button>
+          <button id="newGameBtn" class="secondary hidden">♻️ Yangi o'yin</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*****************************************************************
+     * 1. FREE4TALK BRIDGE (Protokolga moslashtirish qismi)
+     * Free4Talk External App Integration Protocol'dagi event nomlari
+     * boshqacha bo'lsa, faqat shu ob'ekt ichini tahrirlaysiz.
+     *****************************************************************/
+    const Free4TalkBridge = (() => {
+      const isEmbedded = window.self !== window.top;
+      let listeners = [];
+
+      // Test rejimi uchun namuna xona foydalanuvchilari
+      const mockUsers = [
+        { id: "u1", nickname: "Azizbek (Host)", isHost: true },
+        { id: "u2", nickname: "Sardor", isHost: false },
+        { id: "u3", nickname: "Madina", isHost: false },
+        { id: "u4", nickname: "Javohir", isHost: false }
+      ];
+      let currentUser = mockUsers[0];
+      let roomUsers = [...mockUsers];
+
+      // Free4Talk'dan keladigan postMessage xabarlarini tinglash
+      window.addEventListener("message", (event) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== "object") return;
+
+        if (msg.type === "F4T_INIT" || msg.type === "ROOM_STATE") {
+          if (msg.currentUser) currentUser = msg.currentUser;
+          if (Array.isArray(msg.users)) roomUsers = msg.users;
+          emit({ type: "ROOM_UPDATED", currentUser, roomUsers });
+        }
+        if (msg.type === "F4T_APP_STATE" || msg.type === "APP_MESSAGE") {
+          emit({ type: "GAME_STATE", payload: msg.payload });
+        }
+      });
+
+      function emit(ev) {
+        listeners.forEach((fn) => fn(ev));
+      }
+
+      return {
+        isEmbedded,
+        getCurrentUser: () => currentUser,
+        getRoomUsers: () => roomUsers,
+        setMockUser: (id) => {
+          const found = mockUsers.find((u) => u.id === id);
+          if (found) {
+            currentUser = found;
+            emit({ type: "ROOM_UPDATED", currentUser, roomUsers });
+          }
+        },
+        onEvent: (fn) => listeners.push(fn),
+        broadcastGameState: (payload) => {
+          if (isEmbedded) {
+            window.parent.postMessage({ type: "F4T_APP_STATE", payload }, "*");
+          }
+          // Lokal holatni ham darhol yangilash
+          emit({ type: "GAME_STATE", payload });
+        },
+        requestInit: () => {
+          if (isEmbedded) {
+            window.parent.postMessage({ type: "F4T_READY" }, "*");
+          } else {
+            emit({ type: "ROOM_UPDATED", currentUser, roomUsers });
+          }
+        }
+      };
+    })();
+
+    /*****************************************************************
+     * 2. SHAXMAT DONALARI (SVG - tashqi rasmga bog'liq emas)
+     *****************************************************************/
+    const PIECE_UNICODE = {
+      wp: "♙", wn: "♘", wb: "♗", wr: "♖", wq: "♕", wk: "♔",
+      bp: "♟", bn: "♞", bb: "♝", br: "♜", bq: "♛", bk: "♚"
+    };
+
+    function createPieceSVG(color, type) {
+      const fill = color === "w" ? "#ffffff" : "#1a1a1a";
+      const stroke = color === "w" ? "#1a1a1a" : "#ffffff";
+      const symbol = PIECE_UNICODE[color + type];
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 45 45");
+      svg.classList.add("piece");
+      svg.innerHTML = `<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle"
+        font-size="34" fill="${fill}" stroke="${stroke}" stroke-width="1.2" paint-order="stroke">${symbol}</text>`;
+      return svg;
+    }
+
+    // Yengil yurish ovozi (Web Audio API)
+    function playSound(isCapture) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(isCapture ? 180 : 320, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.08);
+      } catch (_) {}
+    }
+
+    /*****************************************************************
+     * 3. O'YIN HOLATI VA MANTIQ
+     *****************************************************************/
+    const chess = new Chess();
+    let gameState = {
+      phase: "lobby", // "lobby" | "playing"
+      hostId: null,
+      white: null,    // { id, nickname }
+      black: null,    // { id, nickname }
+      fen: chess.fen(),
+      lastMove: null  // { from, to }
+    };
+
+    let selectedSquare = null;
+    let pendingPromotion = null;
+    let spectatorOrientation = "w"; // Tomoshabin o'zi aylantira oladi
+
+    // DOM elementlar
+    const devBar = document.getElementById("devBar");
+    const devUserSelect = document.getElementById("devUserSelect");
+    const roleBadge = document.getElementById("roleBadge");
+    const lobbyView = document.getElementById("lobbyView");
+    const lobbyTitle = document.getElementById("lobbyTitle");
+    const lobbyDesc = document.getElementById("lobbyDesc");
+    const userList = document.getElementById("userList");
+    const gameView = document.getElementById("gameView");
+    const boardEl = document.getElementById("board");
+    const topPlayerEl = document.getElementById("topPlayer");
+    const bottomPlayerEl = document.getElementById("bottomPlayer");
+    const statusText = document.getElementById("statusText");
+    const flipBtn = document.getElementById("flipBtn");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const promoModal = document.getElementById("promoModal");
+    const promoBox = document.getElementById("promoBox");
+
+    function getMyRole() {
+      const me = Free4TalkBridge.getCurrentUser();
+      if (gameState.white && gameState.white.id === me.id) return "w";
+      if (gameState.black && gameState.black.id === me.id) return "b";
+      return "spectator";
+    }
+
+    function getBoardOrientation() {
+      const role = getMyRole();
+      // O'yinchilar uchun doska DOIM o'ziga qarab turadi
+      if (role === "w") return "w";
+      if (role === "b") return "b";
+      // Tomoshabin o'ziga qulay tomonga aylantira oladi
+      return spectatorOrientation;
+    }
+
+    function startMatchWithOpponent(opponent) {
+      const me = Free4TalkBridge.getCurrentUser();
+      // Oq va Qora donalar DOIM random tanlanadi
+      const hostIsWhite = Math.random() < 0.5;
+      const white = hostIsWhite ? { id: me.id, nickname: me.nickname } : { id: opponent.id, nickname: opponent.nickname };
+      const black = hostIsWhite ? { id: opponent.id, nickname: opponent.nickname } : { id: me.id, nickname: me.nickname };
+
+      chess.reset();
+      Free4TalkBridge.broadcastGameState({
+        phase: "playing",
+        hostId: me.id,
+        white,
+        black,
+        fen: chess.fen(),
+        lastMove: null
+      });
+    }
+
+    function renderLobby() {
+      const me = Free4TalkBridge.getCurrentUser();
+      const users = Free4TalkBridge.getRoomUsers();
+      lobbyView.classList.remove("hidden");
+      gameView.classList.add("hidden");
+
+      roleBadge.className = "badge";
+      roleBadge.textContent = me.isHost ? "👑 O'yin yaratuvchisi" : "👀 Kutilmoqda";
+
+      userList.innerHTML = "";
+      if (!me.isHost) {
+        lobbyTitle.textContent = "O'yin boshlanishi kutilmoqda...";
+        lobbyDesc.textContent = "Xona yaratuvchisi raqibni tanlagach, shaxmat avtomatik ochiladi.";
+        return;
+      }
+
+      lobbyTitle.textContent = "Raqibni tanlang";
+      lobbyDesc.textContent = "Tanlangan foydalanuvchi bilan o'ynaysiz, qolganlar esa kuzatadi. Oq va qora tasodifiy tanlanadi.";
+
+      const others = users.filter((u) => u.id !== me.id);
+      if (others.length === 0) {
+        userList.innerHTML = `<p style="color:var(--muted);font-size:13px;">Xonada boshqa foydalanuvchi yo'q.</p>`;
+        return;
+      }
+
+      others.forEach((u) => {
+        const row = document.createElement("div");
+        row.className = "user-item";
+        row.innerHTML = `<span class="user-name">${u.nickname}</span>`;
+        const btn = document.createElement("button");
+        btn.textContent = "Tanlash va boshlash";
+        btn.onclick = () => startMatchWithOpponent(u);
+        row.appendChild(btn);
+        userList.appendChild(row);
+      });
+    }
+
+    function renderPlayerBar(el, player, color, isTurn) {
+      el.classList.toggle("active-turn", isTurn && !chess.game_over());
+      const dot = el.querySelector(".color-dot");
+      dot.className = "color-dot " + color;
+      el.querySelector(".player-nick").textContent = player ? player.nickname : "—";
+    }
+
+    function renderGame() {
+      lobbyView.classList.add("hidden");
+      gameView.classList.remove("hidden");
+
+      const me = Free4TalkBridge.getCurrentUser();
+      const role = getMyRole();
+      const orientation = getBoardOrientation();
+      const turn = chess.turn(); // "w" | "b"
+
+      // Rol belgisi
+      if (role === "w") {
+        roleBadge.className = "badge player";
+        roleBadge.textContent = "♔ Siz: Oq donalar";
+      } else if (role === "b") {
+        roleBadge.className = "badge player";
+        roleBadge.textContent = "♚ Siz: Qora donalar";
+      } else {
+        roleBadge.className = "badge spectator";
+        roleBadge.textContent = "👀 Tomoshabin";
+      }
+
+      // Tugmalar: Aylantirish faqat tomoshabinlarga, Yangi o'yin faqat Hostga
+      flipBtn.classList.toggle("hidden", role !== "spectator");
+      newGameBtn.classList.toggle("hidden", me.id !== gameState.hostId && !me.isHost);
+
+      // O'yinchilar paneli (pastda va tepada)
+      if (orientation === "w") {
+        renderPlayerBar(topPlayerEl, gameState.black, "b", turn === "b");
+        renderPlayerBar(bottomPlayerEl, gameState.white, "w", turn === "w");
+      } else {
+        renderPlayerBar(topPlayerEl, gameState.white, "w", turn === "w");
+        renderPlayerBar(bottomPlayerEl, gameState.black, "b", turn === "b");
+      }
+
+      // Holat matni
+      if (chess.in_checkmate()) {
+        const winner = turn === "w" ? gameState.black.nickname : gameState.white.nickname;
+        statusText.textContent = `🏆 Mot! G'olib: ${winner}`;
+      } else if (chess.in_draw() || chess.in_stalemate() || chess.in_threefold_repetition()) {
+        statusText.textContent = "🤝 Durang!";
+      } else if (chess.in_check()) {
+        const who = turn === "w" ? gameState.white.nickname : gameState.black.nickname;
+        statusText.textContent = `⚠️ Shoh! Navbat: ${who}`;
+      } else {
+        const who = turn === "w" ? gameState.white.nickname : gameState.black.nickname;
+        statusText.textContent = `Navbat: ${who} (${turn === "w" ? "Oq" : "Qora"})`;
+      }
+
+      // Doskani chizish
+      boardEl.innerHTML = "";
+      const files = orientation === "w" ? ["a","b","c","d","e","f","g","h"] : ["h","g","f","e","d","c","b","a"];
+      const ranks = orientation === "w" ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
+
+      const legalMoves = selectedSquare ? chess.moves({ square: selectedSquare, verbose: true }) : [];
+      const legalTargets = new Map(legalMoves.map((m) => [m.to, m]));
+
+      ranks.forEach((r, rIdx) => {
+        files.forEach((f, fIdx) => {
+          const sqName = f + r;
+          const sqEl = document.createElement("div");
+          const isLight = (r + f.charCodeAt(0)) % 2 !== 0;
+          sqEl.className = "sq " + (isLight ? "light" : "dark");
+
+          if (gameState.lastMove && (gameState.lastMove.from === sqName || gameState.lastMove.to === sqName)) {
+            sqEl.classList.add("last-move");
+          }
+          if (selectedSquare === sqName) {
+            sqEl.classList.add("selected");
+          }
+
+          const piece = chess.get(sqName);
+          if (piece && piece.type === "k" && piece.color === turn && chess.in_check()) {
+            sqEl.classList.add("in-check");
+          }
+
+          if (legalTargets.has(sqName)) {
+            sqEl.classList.add(piece ? "legal-capture" : "legal-empty");
+          }
+
+          if (fIdx === 0) {
+            const c = document.createElement("span");
+            c.className = "coord rank";
+            c.textContent = r;
+            sqEl.appendChild(c);
+          }
+          if (rIdx === 7) {
+            const c = document.createElement("span");
+            c.className = "coord file";
+            c.textContent = f;
+            sqEl.appendChild(c);
+          }
+
+          if (piece) {
+            sqEl.appendChild(createPieceSVG(piece.color, piece.type));
+          }
+
+          sqEl.onclick = () => onSquareClick(sqName);
+          boardEl.appendChild(sqEl);
+        });
+      });
+    }
+
+    function onSquareClick(sqName) {
+      const role = getMyRole();
+      // Faqat o'z navbati kelgan o'yinchi yura oladi
+      if (role === "spectator" || chess.game_over() || chess.turn() !== role) return;
+
+      const piece = chess.get(sqName);
+
+      // Agar avval katak tanlangan bo'lsa, yurishga harakat qilamiz
+      if (selectedSquare) {
+        const moves = chess.moves({ square: selectedSquare, verbose: true });
+        const targetMove = moves.find((m) => m.to === sqName);
+        if (targetMove) {
+          // Piyoda oxirgi qatorga yetgan bo'lsa
+          if (targetMove.flags.includes("p")) {
+            openPromotionModal(selectedSquare, sqName, role);
+            return;
+          }
+          executeMove(selectedSquare, sqName, "q");
+          return;
+        }
+      }
+
+      // O'z donasini tanlash
+      if (piece && piece.color === role) {
+        selectedSquare = selectedSquare === sqName ? null : sqName;
+      } else {
+        selectedSquare = null;
+      }
+      renderGame();
+    }
+
+    function openPromotionModal(from, to, color) {
+      pendingPromotion = { from, to };
+      promoBox.innerHTML = "";
+      ["q", "r", "b", "n"].forEach((t) => {
+        const btn = document.createElement("button");
+        btn.className = "promo-btn";
+        btn.appendChild(createPieceSVG(color, t));
+        btn.onclick = () => {
+          promoModal.classList.remove("open");
+          executeMove(from, to, t);
+          pendingPromotion = null;
+        };
+        promoBox.appendChild(btn);
+      });
+      promoModal.classList.add("open");
+    }
+
+    function executeMove(from, to, promotion) {
+      const move = chess.move({ from, to, promotion });
+      if (!move) return;
+      selectedSquare = null;
+      playSound(Boolean(move.captured));
+
+      Free4TalkBridge.broadcastGameState({
+        ...gameState,
+        fen: chess.fen(),
+        lastMove: { from: move.from, to: move.to }
+      });
+    }
+
+    // Tugmalar hodisalari
+    flipBtn.onclick = () => {
+      spectatorOrientation = spectatorOrientation === "w" ? "b" : "w";
+      renderGame();
+    };
+
+    newGameBtn.onclick = () => {
+      selectedSquare = null;
+      chess.reset();
+      Free4TalkBridge.broadcastGameState({
+        phase: "lobby",
+        hostId: Free4TalkBridge.getCurrentUser().id,
+        white: null,
+        black: null,
+        fen: chess.fen(),
+        lastMove: null
+      });
+    };
+
+    // Bridge hodisalarini qabul qilish
+    Free4TalkBridge.onEvent((ev) => {
+      if (ev.type === "GAME_STATE" && ev.payload) {
+        gameState = ev.payload;
+        if (gameState.fen) chess.load(gameState.fen);
+        selectedSquare = null;
+      }
+      if (gameState.phase === "playing") renderGame();
+      else renderLobby();
+    });
+
+    // Test rejimi menyusini sozlash
+    if (!Free4TalkBridge.isEmbedded) {
+      devBar.classList.add("show");
+      Free4TalkBridge.getRoomUsers().forEach((u) => {
+        const opt = document.createElement("option");
+        opt.value = u.id;
+        opt.textContent = u.nickname;
+        devUserSelect.appendChild(opt);
+      });
+      devUserSelect.onchange = (e) => Free4TalkBridge.setMockUser(e.target.value);
+    }
+
+    Free4TalkBridge.requestInit();
+  </script>
+</body>
+</html>
