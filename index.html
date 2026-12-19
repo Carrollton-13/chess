@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <title>Free4Talk Chess</title>
+  <title>Chess</title>
   <link rel="icon" type="image/png" href="icon.png" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
@@ -21,22 +21,27 @@
       --sq-selected: rgba(20, 85, 30, 0.5);
       --sq-last: rgba(155, 199, 0, 0.41);
       --sq-check: radial-gradient(ellipse at center, rgba(255,0,0,1) 0%, rgba(231,0,0,1) 25%, rgba(169,0,0,0) 89%, rgba(158,0,0,0) 100%);
+      --board-size: clamp(280px, min(calc(100vh - 24px), calc(100vw - 230px)), 450px);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    body {
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
     }
 
-    /* Minimized holat (Free4Talk kichraytirilganda) */
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    /* Minimized bar */
     body[data-display-mode="MINIMIZED"] .app { display: none; }
     .min-bar {
       display: none;
@@ -53,49 +58,32 @@
 
     .app {
       width: 100%;
-      max-width: 500px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .header {
+      height: 100%;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      background: var(--panel);
-      padding: 10px 14px;
-      border-radius: 10px;
-      gap: 8px;
+      justify-content: center;
     }
-    .title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
-    .badge {
-      font-size: 11px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: var(--panel-light);
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .badge.player { background: rgba(98, 153, 36, 0.22); color: #9be04b; }
-    .badge.spectator { background: rgba(59, 130, 246, 0.22); color: #7cb3ff; }
 
     /* Lobby */
     .lobby {
+      width: 100%;
+      max-width: 340px;
       background: var(--panel);
-      padding: 16px;
-      border-radius: 10px;
+      padding: 18px;
+      border-radius: 12px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     }
-    .lobby h3 { font-size: 15px; }
-    .lobby p { font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .lobby h3 { font-size: 16px; font-weight: 700; }
+    .lobby p { font-size: 13px; color: var(--muted); line-height: 1.35; }
+
     .user-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 260px;
+      max-height: 220px;
       overflow-y: auto;
     }
     .user-item {
@@ -103,9 +91,9 @@
       align-items: center;
       justify-content: space-between;
       background: var(--panel-light);
-      padding: 8px 12px;
+      padding: 7px 10px;
       border-radius: 8px;
-      gap: 10px;
+      gap: 8px;
     }
     .user-identity {
       display: flex;
@@ -114,8 +102,8 @@
       min-width: 0;
     }
     .f4t-avatar {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border: none;
       border-radius: 50%;
       overflow: hidden;
@@ -123,18 +111,26 @@
       pointer-events: none;
     }
     .f4t-name {
-      width: 150px;
+      width: 120px;
       height: 20px;
       border: none;
       overflow: hidden;
       pointer-events: none;
     }
 
+    .credit {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0.7;
+      padding-top: 4px;
+    }
+
     button {
       border: none;
       border-radius: 7px;
       padding: 7px 12px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       color: #fff;
@@ -146,41 +142,22 @@
     button.secondary { background: var(--panel-light); color: var(--text); }
     button.secondary:hover { background: #3e3b37; }
 
-    /* O'yinchi paneli */
-    .player-bar {
+    /* Game Layout: Board left, Players & controls right */
+    .game-layout {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--panel);
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 2px solid transparent;
-      transition: border-color 0.2s;
+      align-items: stretch;
+      justify-content: center;
+      gap: 14px;
     }
-    .player-bar.active-turn { border-color: var(--accent); }
-    .player-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .color-dot {
-      width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid #777; flex-shrink: 0;
-    }
-    .color-dot.w { background: #fff; border-color: #ccc; }
-    .color-dot.b { background: #111; border-color: #666; }
-    .turn-tag {
-      font-size: 11px;
-      color: #9be04b;
-      font-weight: 600;
-      display: none;
-    }
-    .player-bar.active-turn .turn-tag { display: inline; }
 
-    /* Shaxmat doskasi */
     .board-wrap {
       position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
+      width: var(--board-size);
+      height: var(--board-size);
       border-radius: 8px;
       overflow: hidden;
       box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+      flex-shrink: 0;
     }
     .board {
       display: grid;
@@ -219,13 +196,13 @@
       content: "";
       position: absolute; inset: 4px;
       border-radius: 50%;
-      border: 5px solid rgba(20, 85, 30, 0.45);
+      border: 4px solid rgba(20, 85, 30, 0.45);
       pointer-events: none;
       z-index: 2;
     }
     .coord {
       position: absolute;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       pointer-events: none;
       opacity: 0.75;
@@ -243,16 +220,55 @@
       filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
     }
 
-    .controls {
+    /* Side Panel */
+    .side-panel {
+      width: 195px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .player-card {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
+      background: var(--panel);
+      padding: 10px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      transition: border-color 0.2s;
     }
-    .status-text { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .player-card.active-turn {
+      border-color: var(--accent);
+    }
+    .color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #777;
+      flex-shrink: 0;
+    }
+    .color-dot.w { background: #fff; border-color: #ccc; }
+    .color-dot.b { background: #111; border-color: #666; }
 
-    /* Piyoda almashtirish */
+    .side-middle {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .alert-text {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #facc15;
+      background: var(--panel);
+      padding: 8px;
+      border-radius: 8px;
+    }
+
+    /* Promotion modal */
     .modal-backdrop {
       position: absolute;
       inset: 0;
@@ -265,49 +281,58 @@
     .modal-backdrop.open { display: flex; }
     .promo-box {
       background: var(--panel);
-      padding: 14px;
+      padding: 12px;
       border-radius: 10px;
       display: flex;
-      gap: 10px;
+      gap: 8px;
     }
     .promo-btn {
-      width: 56px; height: 56px;
+      width: 52px; height: 52px;
       background: var(--panel-light);
       display: flex; align-items: center; justify-content: center;
       padding: 4px;
     }
+
     .hidden { display: none !important; }
+
+    /* Narrow / mobile fallback */
+    @media (max-width: 560px) {
+      :root {
+        --board-size: min(calc(100vw - 24px), calc(100vh - 135px));
+      }
+      .game-layout {
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .side-panel {
+        width: var(--board-size);
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .player-card { flex: 1; padding: 6px 8px; }
+      .side-middle { width: 100%; flex-direction: row; justify-content: center; }
+    }
   </style>
 </head>
 <body data-display-mode="NORMAL">
   <div id="minBar" class="min-bar">
-    <span>♟️ Free4Talk Chess</span>
-    <span id="minStatus">Kutilmoqda...</span>
+    <span>♟️ Chess</span>
+    <span id="minStatus">Lobby</span>
   </div>
 
   <div class="app">
-    <div class="header">
-      <div class="title">♟️ Free4Talk Chess</div>
-      <span id="roleBadge" class="badge">Ulanmoqda...</span>
-    </div>
-
-    <!-- 1. Raqib tanlash (Lobby) -->
+    <!-- 1. Lobby -->
     <div id="lobbyView" class="lobby">
-      <h3 id="lobbyTitle">Xonaga ulanmoqda...</h3>
-      <p id="lobbyDesc">Free4Talk xonasidagi ishtirokchilar yuklanmoqda.</p>
+      <h3 id="lobbyTitle">Chess</h3>
+      <p id="lobbyDesc">Connecting...</p>
       <div id="userList" class="user-list"></div>
+      <div class="credit">by Carrollton</div>
     </div>
 
-    <!-- 2. O'yin ekrani -->
-    <div id="gameView" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
-      <div id="topPlayer" class="player-bar">
-        <div class="player-info">
-          <span class="color-dot"></span>
-          <div class="player-identity-slot user-identity"></div>
-        </div>
-        <span class="turn-tag">● Navbat</span>
-      </div>
-
+    <!-- 2. Game -->
+    <div id="gameView" class="game-layout hidden">
       <div class="board-wrap">
         <div id="board" class="board"></div>
         <div id="promoModal" class="modal-backdrop">
@@ -315,19 +340,21 @@
         </div>
       </div>
 
-      <div id="bottomPlayer" class="player-bar">
-        <div class="player-info">
+      <div class="side-panel">
+        <div id="topPlayer" class="player-card">
           <span class="color-dot"></span>
           <div class="player-identity-slot user-identity"></div>
         </div>
-        <span class="turn-tag">● Navbat</span>
-      </div>
 
-      <div class="controls">
-        <span id="statusText" class="status-text">O'yin boshlandi</span>
-        <div style="display:flex; gap:6px;">
-          <button id="flipBtn" class="secondary hidden">🔄 Doskani aylantirish</button>
-          <button id="newGameBtn" class="secondary hidden">♻️ Yangi o'yin</button>
+        <div class="side-middle">
+          <div id="alertText" class="alert-text hidden"></div>
+          <button id="flipBtn" class="secondary hidden">Flip Board</button>
+          <button id="newGameBtn" class="secondary hidden">New Game</button>
+        </div>
+
+        <div id="bottomPlayer" class="player-card">
+          <span class="color-dot"></span>
+          <div class="player-identity-slot user-identity"></div>
         </div>
       </div>
     </div>
@@ -345,7 +372,6 @@
 
       const chess = new Chess();
 
-      // Free4Talk xona holati
       const room = {
         me: { id: null, role: 'GUEST' },
         participants: [],
@@ -353,9 +379,8 @@
         hasSynced: false
       };
 
-      // Shaxmat o'yini holati
       let gameState = {
-        phase: 'lobby', // 'lobby' | 'playing'
+        phase: 'lobby',
         whiteId: null,
         blackId: null,
         fen: chess.fen(),
@@ -367,9 +392,7 @@
       let renderedTopKey = '';
       let renderedBottomKey = '';
 
-      // DOM elementlar
       const minStatus = document.getElementById('minStatus');
-      const roleBadge = document.getElementById('roleBadge');
       const lobbyView = document.getElementById('lobbyView');
       const lobbyTitle = document.getElementById('lobbyTitle');
       const lobbyDesc = document.getElementById('lobbyDesc');
@@ -378,13 +401,12 @@
       const boardEl = document.getElementById('board');
       const topPlayerEl = document.getElementById('topPlayer');
       const bottomPlayerEl = document.getElementById('bottomPlayer');
-      const statusText = document.getElementById('statusText');
+      const alertText = document.getElementById('alertText');
       const flipBtn = document.getElementById('flipBtn');
       const newGameBtn = document.getElementById('newGameBtn');
       const promoModal = document.getElementById('promoModal');
       const promoBox = document.getElementById('promoBox');
 
-      // Yordamchi funksiyalar
       function normalizeId(raw) {
         if (typeof raw === 'string' && raw.trim()) return raw.trim();
         if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
@@ -434,7 +456,6 @@
         sendRoomMessage({ type: 'SYNC_STATE', state: gameState }, targetIds);
       }
 
-      // Free4Talk avatar + nickname iframe yaratish
       function createUserIdentity(userId) {
         const wrap = document.createElement('div');
         wrap.className = 'user-identity';
@@ -445,7 +466,7 @@
 
         const avatar = document.createElement('iframe');
         avatar.className = 'f4t-avatar';
-        avatar.src = CLIENT_URL + '?type=avatar&id=' + encodeURIComponent(userId) + '&width=26px&height=26px';
+        avatar.src = CLIENT_URL + '?type=avatar&id=' + encodeURIComponent(userId) + '&width=24px&height=24px';
         avatar.setAttribute('sandbox', 'allow-scripts allow-same-origin');
         avatar.setAttribute('allowtransparency', 'true');
         avatar.setAttribute('scrolling', 'no');
@@ -456,7 +477,7 @@
         name.src = CLIENT_URL +
           '?type=name&id=' + encodeURIComponent(userId) +
           '&fontFamily=' + encodeURIComponent(CLIENT_FONT) +
-          '&fontSize=13px&fontWeight=600&lineHeight=20px&width=150px' +
+          '&fontSize=13px&fontWeight=600&lineHeight=20px&width=120px' +
           '&color=%23e8e6e3&whiteSpace=nowrap&overflow=hidden&textOverflow=ellipsis';
         name.setAttribute('sandbox', 'allow-scripts allow-same-origin');
         name.setAttribute('allowtransparency', 'true');
@@ -468,7 +489,6 @@
         return wrap;
       }
 
-      // Shaxmat donalari (SVG)
       const PIECE_UNICODE = {
         wp: '♙', wn: '♘', wb: '♗', wr: '♖', wq: '♕', wk: '♔',
         bp: '♟', bn: '♞', bb: '♝', br: '♜', bq: '♛', bk: '♚'
@@ -515,7 +535,6 @@
         return spectatorOrientation;
       }
 
-      // Host raqib tanlab o'yinni boshlashi
       function startMatchWith(opponentId) {
         if (!isOwner() || !opponentId) return;
         const hostIsWhite = Math.random() < 0.5;
@@ -537,60 +556,54 @@
         gameView.classList.add('hidden');
         renderedTopKey = '';
         renderedBottomKey = '';
+        minStatus.textContent = 'Lobby';
 
         if (!isEmbedded) {
-          roleBadge.className = 'badge';
-          roleBadge.textContent = 'Free4Talk kerak';
-          lobbyTitle.textContent = 'Free4Talk xonasida oching';
-          lobbyDesc.textContent = 'Ushbu shaxmat ilovasi Free4Talk xonasi ichida ishlash uchun mo\'ljallangan.';
+          lobbyTitle.textContent = 'Chess';
+          lobbyDesc.textContent = 'Open inside a Free4Talk room.';
           userList.innerHTML = '';
           return;
         }
 
-        roleBadge.className = 'badge';
-        roleBadge.textContent = isOwner() ? '👑 Xona egasi (Host)' : '👀 Kutilmoqda';
-        minStatus.textContent = 'Raqib tanlanmoqda...';
-
         userList.innerHTML = '';
         if (!isOwner()) {
-          lobbyTitle.textContent = 'O\'yin boshlanishi kutilmoqda...';
-          lobbyDesc.textContent = 'Xona egasi raqibni tanlagach, shaxmat avtomatik boshlanadi.';
+          lobbyTitle.textContent = 'Chess';
+          lobbyDesc.textContent = 'Waiting for host to start...';
           return;
         }
 
-        lobbyTitle.textContent = 'Raqibni tanlang';
-        lobbyDesc.textContent = 'Xonadagi foydalanuvchilardan birini tanlang. Oq va qora donalar avtomatik random taqsimlanadi, qolganlar esa kuzatadi.';
-
+        lobbyTitle.textContent = 'Select Opponent';
         const others = room.participants.filter((p) => p.id !== room.me.id);
         if (!others.length) {
-          userList.innerHTML = '<p style="color:var(--muted);font-size:13px;">Xonada boshqa foydalanuvchi yo\'q. Kimdir kirishini kuting.</p>';
+          lobbyDesc.textContent = 'Waiting for players to join...';
           return;
         }
 
+        lobbyDesc.textContent = 'Pick a player. Colors are random.';
         others.forEach((p) => {
           const row = document.createElement('div');
           row.className = 'user-item';
           row.appendChild(createUserIdentity(p.id));
           const btn = document.createElement('button');
-          btn.textContent = 'Tanlash';
+          btn.textContent = 'Play';
           btn.onclick = () => startMatchWith(p.id);
           row.appendChild(btn);
           userList.appendChild(row);
         });
       }
 
-      function updatePlayerBar(barEl, userId, color, isTurn, isTop) {
-        barEl.classList.toggle('active-turn', isTurn && !chess.game_over());
-        barEl.querySelector('.color-dot').className = 'color-dot ' + color;
+      function updatePlayerCard(cardEl, userId, color, isTurn, isTop) {
+        cardEl.classList.toggle('active-turn', isTurn && !chess.game_over());
+        cardEl.querySelector('.color-dot').className = 'color-dot ' + color;
         const key = (userId || '') + '|' + color;
         if (isTop && renderedTopKey !== key) {
           renderedTopKey = key;
-          const slot = barEl.querySelector('.player-identity-slot');
+          const slot = cardEl.querySelector('.player-identity-slot');
           slot.innerHTML = '';
           slot.appendChild(createUserIdentity(userId));
         } else if (!isTop && renderedBottomKey !== key) {
           renderedBottomKey = key;
-          const slot = barEl.querySelector('.player-identity-slot');
+          const slot = cardEl.querySelector('.player-identity-slot');
           slot.innerHTML = '';
           slot.appendChild(createUserIdentity(userId));
         }
@@ -604,41 +617,37 @@
         const orientation = getBoardOrientation();
         const turn = chess.turn();
 
-        if (role === 'w') {
-          roleBadge.className = 'badge player';
-          roleBadge.textContent = '♔ Siz: Oq donalar';
-        } else if (role === 'b') {
-          roleBadge.className = 'badge player';
-          roleBadge.textContent = '♚ Siz: Qora donalar';
-        } else {
-          roleBadge.className = 'badge spectator';
-          roleBadge.textContent = '👀 Tomoshabin';
-        }
-
         flipBtn.classList.toggle('hidden', role !== 'spectator');
         newGameBtn.classList.toggle('hidden', !isOwner());
 
+        // Top card matches top pieces, bottom card matches bottom pieces
         if (orientation === 'w') {
-          updatePlayerBar(topPlayerEl, gameState.blackId, 'b', turn === 'b', true);
-          updatePlayerBar(bottomPlayerEl, gameState.whiteId, 'w', turn === 'w', false);
+          updatePlayerCard(topPlayerEl, gameState.blackId, 'b', turn === 'b', true);
+          updatePlayerCard(bottomPlayerEl, gameState.whiteId, 'w', turn === 'w', false);
         } else {
-          updatePlayerBar(topPlayerEl, gameState.whiteId, 'w', turn === 'w', true);
-          updatePlayerBar(bottomPlayerEl, gameState.blackId, 'b', turn === 'b', false);
+          updatePlayerCard(topPlayerEl, gameState.whiteId, 'w', turn === 'w', true);
+          updatePlayerCard(bottomPlayerEl, gameState.blackId, 'b', turn === 'b', false);
         }
 
+        // Only show alert text for Check / Checkmate / Draw
         if (chess.in_checkmate()) {
-          const winnerColor = turn === 'w' ? 'Qora' : 'Oq';
-          statusText.textContent = `🏆 Mot! ${winnerColor} g'olib bo'ldi`;
+          const winner = turn === 'w' ? 'Black' : 'White';
+          alertText.textContent = `Checkmate! ${winner} wins`;
+          alertText.classList.remove('hidden');
+          minStatus.textContent = `${winner} wins`;
         } else if (chess.in_draw() || chess.in_stalemate() || chess.in_threefold_repetition()) {
-          statusText.textContent = '🤝 Durang!';
+          alertText.textContent = 'Draw';
+          alertText.classList.remove('hidden');
+          minStatus.textContent = 'Draw';
         } else if (chess.in_check()) {
-          statusText.textContent = `⚠️ Shoh! Navbat: ${turn === 'w' ? 'Oq' : 'Qora'}`;
+          alertText.textContent = 'Check!';
+          alertText.classList.remove('hidden');
+          minStatus.textContent = 'Check';
         } else {
-          statusText.textContent = `Navbat: ${turn === 'w' ? 'Oq donalar' : 'Qora donalar'}`;
+          alertText.classList.add('hidden');
+          minStatus.textContent = 'Playing';
         }
-        minStatus.textContent = statusText.textContent;
 
-        // Doskani chizish
         boardEl.innerHTML = '';
         const files = orientation === 'w' ? ['a','b','c','d','e','f','g','h'] : ['h','g','f','e','d','c','b','a'];
         const ranks = orientation === 'w' ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
@@ -770,7 +779,6 @@
         renderAll();
       };
 
-      // Free4Talk xabarlarini qayta ishlash
       function handleRoomMessage(senderId, data) {
         if (!data || typeof data !== 'object') return;
 
